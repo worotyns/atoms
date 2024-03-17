@@ -17,7 +17,9 @@ export class Board extends Atom<Board> {
       new Board(),
       rawValue,
       {
-        tasks: rawValue.tasks.map((task: PropertiesOnly<Task>) => Task.deserialize(task)),
+        tasks: rawValue.tasks.map((task: PropertiesOnly<Task>) =>
+          Task.deserialize(task)
+        ),
       },
     );
   }

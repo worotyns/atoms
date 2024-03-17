@@ -40,7 +40,7 @@ export class Task extends Atom<Task> {
   static deserialize(rawValue: PropertiesOnly<Task>) {
     return Object.assign(
       new Task(),
-      {...rawValue, createdDate: new Date(rawValue.createdDate)},
+      { ...rawValue, createdDate: new Date(rawValue.createdDate) },
     );
   }
 }
