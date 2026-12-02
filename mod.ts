@@ -41,3 +41,5 @@ export type {
   ScheduledJob,
   ScheduleOptions,
 } from './utils/scheduler.ts';
+export { callService, ServiceCallError, serviceClient } from './service.ts';
+export type { ServiceCallOptions } from './service.ts';
