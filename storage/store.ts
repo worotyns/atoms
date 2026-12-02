@@ -838,6 +838,7 @@ export class Collection<T> {
     return this.store.ids(this.Class);
   }
 
+  update(object: IAtom<T>): Promise<T>;
   update(
     identity: Identity | IAtom<T>,
     callback: (object: T) => void | Promise<void>,
@@ -848,8 +849,16 @@ export class Collection<T> {
   ): Promise<T>;
   update(
     identity: Identity | IAtom<T>,
-    callbackOrPatch: ((object: T) => void | Promise<void>) | Partial<T>,
+    callbackOrPatch?: ((object: T) => void | Promise<void>) | Partial<T>,
   ): Promise<T> {
+    if (callbackOrPatch === undefined) {
+      if (typeof identity === 'string') {
+        throw new Error('update(id) requires a callback or patch');
+      }
+
+      return this.save(identity);
+    }
+
     if (typeof callbackOrPatch === 'function') {
       return this.store.update(identity, this.Class, callbackOrPatch);
     }
