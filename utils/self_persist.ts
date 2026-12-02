@@ -6,7 +6,7 @@ export class SelfPersist {
 
   private lastPersisted: Date = new Date();
 
-  private readonly interval: number;
+  private readonly interval: ReturnType<typeof setInterval>;
 
   constructor(
     private readonly persist: () => Promise<void>,
@@ -22,7 +22,11 @@ export class SelfPersist {
       const diff = now.getTime() - this.lastPersisted.getTime();
 
       if (diff > this.intervalMs) {
-        await this.internalPersist();
+        try {
+          await this.internalPersist();
+        } catch (error) {
+          console.error('SelfPersist: background persist failed', error);
+        }
       }
     }, this.intervalMs);
   }
@@ -40,20 +44,20 @@ export class SelfPersist {
   }
 
   private async internalPersist() {
+    if (this.isPersistingNow) return;
+
     this.isPersistingNow = true;
     try {
       await this.persist();
-    } catch (error) {
-      throw error;
+      // Only reset after a successful write. On failure the changes are kept
+      // so the next touch/interval can retry them.
+      this.resetCounters();
     } finally {
       this.isPersistingNow = false;
-      this.resetCounters();
     }
   }
 
   stop() {
-    if (this.interval) {
-      clearInterval(this.interval);
-    }
+    clearInterval(this.interval);
   }
 }

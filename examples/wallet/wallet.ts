@@ -2,6 +2,8 @@ import { Atom, PropertiesOnly } from 'atoms';
 import { Amount } from './amount.ts';
 
 export class Wallet extends Atom<Wallet> {
+  static readonly type = 'wallet';
+
   public balance: Amount = Amount.zero();
 
   debit(amount: Amount) {

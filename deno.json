@@ -1,6 +1,5 @@
 {
   "compilerOptions": {
-    "allowJs": false,
     "lib": ["dom", "es2022", "deno.ns"],
     "strict": true
   },
@@ -24,17 +23,19 @@
     "exclude": []
   },
   "lock": false,
-  "nodeModulesDir": true,
+  "nodeModulesDir": "auto",
   "test": {
     "include": [],
     "exclude": []
   },
   "tasks": {
     "test": "deno test -A .",
-    "test:watch": "deno test -A --watch ."
+    "test:watch": "deno test -A --watch .",
+    "bench": "deno bench -A bench"
   },
   "imports": {
     "asserts": "https://deno.land/std@0.210.0/assert/mod.ts",
-    "atoms": "./mod.ts"
+    "atoms": "./mod.ts",
+    "atoms/app": "./app/mod.ts"
   }
 }

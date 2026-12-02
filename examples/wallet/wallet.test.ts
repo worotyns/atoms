@@ -15,12 +15,15 @@ Deno.test('Wallet test', async () => {
 
   await persist(wallet);
 
-  assertEquals(Array.from(data), [
+  assertEquals(
+    Array.from(data).filter(([path]) => !path.includes('/.meta/')),
     [
-      '/tmp/' + wallet.identity,
-      '{"identity":"' + wallet.identity + '","balance":{"value":200}}',
+      [
+        '/tmp/wallet/' + wallet.identity + '.json',
+        '{"identity":"' + wallet.identity + '","balance":{"value":200}}',
+      ],
     ],
-  ]);
+  );
 
   const restored = await restore(wallet.identity, Wallet);
 

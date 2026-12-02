@@ -1,10 +1,58 @@
-import { Serialized } from '../../interfaces.ts';
+import { Serialized, Serializer } from '../../interfaces.ts';
+import { isPlainObject } from '../../utils.ts';
 
-export const json = {
-  serialize<T = unknown>(data: T): Promise<Serialized> {
-    return Promise.resolve(JSON.stringify(data));
-  },
-  deserialize<T = unknown>(data: Serialized): Promise<T> {
-    return Promise.resolve(JSON.parse(data));
-  },
-};
+export interface JsonSerializerOptions {
+  /** `true` or a number of spaces, like `JSON.stringify`'s third argument. */
+  pretty?: boolean | number;
+  /** Tag `Date` values as `{ "$date": "..." }`. Enabled by default. */
+  dates?: boolean;
+}
+
+/**
+ * JSON stays JSON: the files are still readable with `jq`, but `Date` values
+ * survive a round-trip instead of silently becoming ISO strings.
+ */
+export function createJson(
+  options: JsonSerializerOptions = {},
+): Serializer {
+  const pretty = options.pretty === true ? 2 : options.pretty || 0;
+  const dates = options.dates ?? true;
+
+  return {
+    serialize<T = unknown>(data: T): Promise<Serialized> {
+      const value = JSON.stringify(
+        data,
+        dates
+          ? (_key, item) =>
+            item instanceof Date ? { $date: item.toISOString() } : item
+          : undefined,
+        pretty,
+      );
+
+      return Promise.resolve(value ?? 'null');
+    },
+
+    deserialize<T = unknown>(data: Serialized): Promise<T> {
+      return Promise.resolve(
+        JSON.parse(
+          data,
+          dates
+            ? (_key, item) => {
+              if (
+                isPlainObject(item) &&
+                typeof item.$date === 'string' &&
+                Object.keys(item).length === 1
+              ) {
+                return new Date(item.$date);
+              }
+
+              return item;
+            }
+            : undefined,
+        ) as T,
+      );
+    },
+  };
+}
+
+export const json = createJson();

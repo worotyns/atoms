@@ -1,6 +1,8 @@
 import { Atom, PropertiesOnly } from 'atoms';
 
 export class Task extends Atom<Task> {
+  static readonly type = 'task';
+
   static create(description: string, creator: string) {
     return Object.assign(new Task(), {
       description: description,
