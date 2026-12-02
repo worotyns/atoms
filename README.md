@@ -438,6 +438,8 @@ actions.
 - `examples/blog` — drafts, publishing, tags, comments, HTTP/RPC integration.
 - `examples/shop` — products, carts, checkout, stock validation, orders,
   payment/shipping state transitions.
+- `examples/migrations` — four schema versions, three field renames, `$version`
+  on disk, old formats without metadata.
 - `examples/taskboard` — the original small board.
 - `examples/wallet` — the original wallet.
 
