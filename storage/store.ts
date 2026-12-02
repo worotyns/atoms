@@ -19,6 +19,15 @@ import {
 } from '../utils.ts';
 import { withKeyLock } from '../utils/keyed_mutex.ts';
 
+function hydrate<T>(
+  Class: AtomClassWithDestructor<T>,
+  value: PropertiesOnly<T>,
+): T {
+  return Class.deserialize
+    ? Class.deserialize(value)
+    : Object.assign(new Class() as object, value as object) as T;
+}
+
 export class AtomNotFoundError extends Error {
   constructor(
     public readonly identity: Identity,
@@ -261,7 +270,7 @@ export class Store {
       new Set([identity]),
     );
 
-    return Class.deserialize(resolved as PropertiesOnly<T>);
+    return hydrate(Class, resolved as PropertiesOnly<T>);
   }
 
   async getOrNull<T>(
@@ -542,6 +551,16 @@ export class Store {
     identityOrObject: Identity | IAtom<T>,
     Class: AtomClassWithDestructor<T>,
     callback: (object: T) => void | Promise<void>,
+  ): Promise<T>;
+  update<T>(
+    identityOrObject: Identity | IAtom<T>,
+    Class: AtomClassWithDestructor<T>,
+    patch: Partial<T>,
+  ): Promise<T>;
+  update<T>(
+    identityOrObject: Identity | IAtom<T>,
+    Class: AtomClassWithDestructor<T>,
+    callbackOrPatch: ((object: T) => void | Promise<void>) | Partial<T>,
   ): Promise<T> {
     const identity = typeof identityOrObject === 'string'
       ? identityOrObject
@@ -549,7 +568,13 @@ export class Store {
 
     return withKeyLock(this.root, async () => {
       const object = await this.restore(identity, Class);
-      await callback(object);
+
+      if (typeof callbackOrPatch === 'function') {
+        await callbackOrPatch(object);
+      } else {
+        Object.assign(object as object, callbackOrPatch);
+      }
+
       await this.persistUnlocked(object as unknown as IAtom<T>);
       return object;
     });
@@ -578,7 +603,7 @@ export class Store {
       new Set(),
     );
 
-    return Class.deserialize(resolved as PropertiesOnly<T>);
+    return hydrate(Class, resolved as PropertiesOnly<T>);
   }
 
   private migrationChain(
@@ -764,11 +789,12 @@ export class Collection<T> {
     private readonly Class: AtomClassWithDestructor<T>,
   ) {}
 
-  save(object: IAtom<T>): Promise<void> {
-    return this.store.persist(object);
+  async save(object: IAtom<T>): Promise<T> {
+    await this.store.persist(object);
+    return object as unknown as T;
   }
 
-  put(object: IAtom<T>): Promise<void> {
+  put(object: IAtom<T>): Promise<T> {
     return this.save(object);
   }
 
@@ -815,8 +841,20 @@ export class Collection<T> {
   update(
     identity: Identity | IAtom<T>,
     callback: (object: T) => void | Promise<void>,
+  ): Promise<T>;
+  update(
+    identity: Identity | IAtom<T>,
+    patch: Partial<T>,
+  ): Promise<T>;
+  update(
+    identity: Identity | IAtom<T>,
+    callbackOrPatch: ((object: T) => void | Promise<void>) | Partial<T>,
   ): Promise<T> {
-    return this.store.update(identity, this.Class, callback);
+    if (typeof callbackOrPatch === 'function') {
+      return this.store.update(identity, this.Class, callbackOrPatch);
+    }
+
+    return this.store.update(identity, this.Class, callbackOrPatch);
   }
 
   iterate(

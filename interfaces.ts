@@ -23,7 +23,11 @@ export interface DestructuredAtom {
 
 export interface AtomClassWithDestructor<T = unknown> {
   new (): T;
-  deserialize(value: PropertiesOnly<T>): T;
+  /**
+   * Optional custom hydrator. When omitted, the store does the equivalent of
+   * `Object.assign(new Class(), value)`.
+   */
+  deserialize?(value: PropertiesOnly<T>): T;
   /** Optional stable name used in paths. Defaults to the class name. */
   readonly type?: string;
   /** Schema version. Defaults to 1. */
