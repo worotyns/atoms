@@ -431,6 +431,68 @@ application decides whether the job runs in-process, in a worker, or on a
 platform cron. Times are UTC. `runNow()` is available for tests and admin
 actions.
 
+## Streams: log, queue, pub/sub
+
+The durable primitive is an **append-only event log**. Queue and pub/sub are
+cursor/lease views over it, not separate storage systems:
+
+```text
+EventLog  ->  Queue (claim/lease/ack)
+          ->  PubSub (subscription cursor)
+          ->  Replica sync (cursor + snapshot)
+```
+
+```ts
+import {
+  EventLog,
+  PubSub,
+  Queue,
+} from 'https://deno.land/x/atoms/stream/mod.ts';
+
+const log = new EventLog(store);
+await log.append('orders', 'created', { orderId: 'o-1' });
+
+const events = await log.read('orders', { afterSeq: 0 });
+
+const queue = new Queue(store, { leaseMs: 30_000, maxAttempts: 3 });
+await queue.enqueue('emails', { to: 'a@example.com' });
+const [job] = await queue.claim('emails', 'worker-1');
+await queue.ack(job);
+
+const bus = new PubSub(store);
+await bus.publish('orders', 'created', { orderId: 'o-1' });
+await bus.poll('orders', 'billing', async (event) => {
+  // at-least-once; make the handler idempotent
+});
+```
+
+Semantics:
+
+- Event seq starts at 1; cursor `0` means "before the first event".
+- Queue is at-least-once with leases, retries, a dead-letter-ish `failed`
+  state, and idempotency keys.
+- Pub/sub advances a subscription cursor only after the handler succeeds, so a
+  crash redelivers the same event.
+- Both use an in-process lock. For multiple processes, `claim`/`append` need a
+  conditional write or a distributed lock; do not assume they are safe across
+  machines yet.
+- Events, jobs and subscriptions are atoms, so GC, backups and migrations work
+  the same way.
+
+### Master atom / replicas
+
+A practical sync model is **single-writer + log**, not multi-master:
+
+1. The master atom owns writes and appends events.
+2. Each replica stores `{ source, topic, cursor }` and pulls events after its
+   cursor.
+3. A snapshot is a normal atom; a new replica starts from snapshot + cursor.
+4. SSE/WebSocket is only a latency optimization for the same cursor.
+
+That gives deterministic catch-up and replay. Multi-master/CRDT sync is a
+different product decision; do not mix it in until the single-writer version is
+boring and well tested.
+
 ## Examples
 
 - `examples/bank` — accounts, deposit/credit, withdraw/debit, daily interest,
@@ -485,7 +547,9 @@ const fast = createStore({
 - CRUD resource helper generated from a collection + allowlisted fields.
 - Native S3/R2 driver using the same `list(prefix)` contract.
 - Optional group commit and per-type sharding for very large directories.
-- Distributed locks / conditional writes for multi-process checkout flows.
+- Distributed locks / conditional writes for multi-process queue claims and
+  checkout flows.
+- Master/replica sync worker: cursor + snapshot + catch-up over the event log.
 - Property-based tests for destruct/restore and migration chains.
 - A small example UI on top of `/rpc` and `/mcp`.
 

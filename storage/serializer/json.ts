@@ -23,8 +23,14 @@ export function createJson(
       const value = JSON.stringify(
         data,
         dates
-          ? (_key, item) =>
-            item instanceof Date ? { $date: item.toISOString() } : item
+          // `Date.toJSON()` runs before the replacer, so inspect the original
+          // holder value instead of the already-stringified item.
+          ? function (this: Record<string, unknown>, key, item) {
+            const original = this[key];
+            return original instanceof Date
+              ? { $date: original.toISOString() }
+              : item;
+          }
           : undefined,
         pretty,
       );

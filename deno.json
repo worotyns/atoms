@@ -36,6 +36,7 @@
   "imports": {
     "asserts": "https://deno.land/std@0.210.0/assert/mod.ts",
     "atoms": "./mod.ts",
-    "atoms/app": "./app/mod.ts"
+    "atoms/app": "./app/mod.ts",
+    "atoms/stream": "./stream/mod.ts"
   }
 }
